@@ -2,8 +2,6 @@
 
 # Circular Buffer
 
-**Keep the last N samples or let the buffer grow with the stream.**
-
 [![CI](https://github.com/grigoriykirillov/CircularBuffer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/grigoriykirillov/CircularBuffer/actions/workflows/ci.yml)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&logo=cplusplus&logoColor=white)
 ![Header-only](https://img.shields.io/badge/library-header--only-087F73?style=flat-square)
@@ -65,7 +63,7 @@ include(FetchContent)
 FetchContent_Declare(
     circular_buffer
     GIT_REPOSITORY https://github.com/grigoriykirillov/CircularBuffer.git
-    GIT_TAG main
+    GIT_TAG v1.0.0
 )
 FetchContent_MakeAvailable(circular_buffer)
 
@@ -73,7 +71,7 @@ add_executable(frame_monitor main.cpp)
 target_link_libraries(frame_monitor PRIVATE circular_buffer::circular_buffer)
 ```
 
-For reproducible builds, replace `main` in `GIT_TAG` with a specific commit hash.
+This example uses [Circular Buffer v1.0.0](https://github.com/grigoriykirillov/CircularBuffer/releases/tag/v1.0.0). To upgrade, change `GIT_TAG` to the desired release tag.
 
 ### Run the example
 
