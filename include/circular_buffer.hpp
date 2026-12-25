@@ -1,5 +1,9 @@
 #pragma once
 
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201703L) || (!defined(_MSVC_LANG) && __cplusplus < 201703L)
+#error "Circular Buffer requires C++17 or newer"
+#endif
+
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
@@ -15,14 +19,14 @@ namespace buffer_detail {
 template <typename Allocator, bool Empty = std::is_empty_v<Allocator> && !std::is_final_v<Allocator>>
 class allocator_storage {
 protected:
-    explicit allocator_storage(const Allocator& alloc) : alloc_(alloc) {}
-    explicit allocator_storage(Allocator&& alloc) : alloc_(std::move(alloc)) {}
+    explicit constexpr allocator_storage(const Allocator& alloc) : alloc_(alloc) {}
+    explicit constexpr allocator_storage(Allocator&& alloc) : alloc_(std::move(alloc)) {}
 
-    Allocator& allocator_ref() noexcept {
+    constexpr Allocator& allocator_ref() noexcept {
         return alloc_;
     }
 
-    const Allocator& allocator_ref() const noexcept {
+    constexpr const Allocator& allocator_ref() const noexcept {
         return alloc_;
     }
 
@@ -33,14 +37,14 @@ private:
 template <typename Allocator>
 class allocator_storage<Allocator, true> : private Allocator {
 protected:
-    explicit allocator_storage(const Allocator& alloc) : Allocator(alloc) {}
-    explicit allocator_storage(Allocator&& alloc) : Allocator(std::move(alloc)) {}
+    explicit constexpr allocator_storage(const Allocator& alloc) : Allocator(alloc) {}
+    explicit constexpr allocator_storage(Allocator&& alloc) : Allocator(std::move(alloc)) {}
 
-    Allocator& allocator_ref() noexcept {
+    constexpr Allocator& allocator_ref() noexcept {
         return *this;
     }
 
-    const Allocator& allocator_ref() const noexcept {
+    constexpr const Allocator& allocator_ref() const noexcept {
         return *this;
     }
 };
@@ -79,8 +83,8 @@ private:
 
         friend class circular_buffer;
 
-        base_iterator() noexcept = default;
-        base_iterator(T* pointer, size_t offset, size_t cap, size_t pos = 0) noexcept
+        constexpr base_iterator() noexcept = default;
+        constexpr base_iterator(T* pointer, size_t offset, size_t cap, size_t pos = 0) noexcept
             : data_(pointer)
             , head_offset_(offset)
             , cap_(cap)
@@ -88,105 +92,105 @@ private:
         {}
 
         template <bool OtherConst, std::enable_if_t<IsConst && !OtherConst, bool> = true>
-        base_iterator(const base_iterator<OtherConst>& other) noexcept
+        constexpr base_iterator(const base_iterator<OtherConst>& other) noexcept
             : base_iterator(other.data_, other.head_offset_, other.cap_, other.cur_pos_)
         {}
 
-        base_iterator(const base_iterator& other) noexcept = default;
-        base_iterator& operator=(const base_iterator& other) noexcept = default;
+        constexpr base_iterator(const base_iterator& other) noexcept = default;
+        constexpr base_iterator& operator=(const base_iterator& other) noexcept = default;
 
-        reference operator*() const noexcept {
+        constexpr reference operator*() const noexcept {
             return data_[get_index()];
         }
 
-        pointer operator->() const noexcept {
+        constexpr pointer operator->() const noexcept {
             return std::addressof(data_[get_index()]);
         }
 
-        base_iterator& operator++() noexcept {
+        constexpr base_iterator& operator++() noexcept {
             ++cur_pos_;
             return *this;
         }
 
-        base_iterator operator++(int) noexcept {
+        constexpr base_iterator operator++(int) noexcept {
             base_iterator copy = *this;
             ++cur_pos_;
 
             return copy;
         }
 
-        base_iterator& operator+=(difference_type n) noexcept {
+        constexpr base_iterator& operator+=(difference_type n) noexcept {
             cur_pos_ += n;
             return *this;
         }
 
-        friend base_iterator operator+(const base_iterator& it, difference_type n) noexcept {
+        friend constexpr base_iterator operator+(const base_iterator& it, difference_type n) noexcept {
             base_iterator tmp = it;
             return tmp += n;
         }
 
-        friend base_iterator operator+(difference_type n, const base_iterator& it) noexcept {
+        friend constexpr base_iterator operator+(difference_type n, const base_iterator& it) noexcept {
             return it + n;
         }
 
-        base_iterator& operator--() noexcept {
+        constexpr base_iterator& operator--() noexcept {
             --cur_pos_;
             return *this;
         }
 
-        base_iterator operator--(int) noexcept {
+        constexpr base_iterator operator--(int) noexcept {
             base_iterator copy = *this;
             --cur_pos_;
 
             return copy;
         }
 
-        base_iterator& operator-=(difference_type n) noexcept {
+        constexpr base_iterator& operator-=(difference_type n) noexcept {
             cur_pos_ -= n;
             return *this;
         }
 
-        base_iterator operator-(difference_type n) const noexcept {
+        constexpr base_iterator operator-(difference_type n) const noexcept {
             base_iterator tmp = *this;
             return tmp -= n;
         }
 
         template <bool ConstQuality>
-        difference_type operator-(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr difference_type operator-(const base_iterator<ConstQuality>& other) const noexcept {
             return static_cast<difference_type>(cur_pos_) - static_cast<difference_type>(other.cur_pos_);
         }
 
-        reference operator[](difference_type n) const noexcept {
+        constexpr reference operator[](difference_type n) const noexcept {
             return *(*this + n);
         }
 
         template <bool ConstQuality>
-        bool operator<(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator<(const base_iterator<ConstQuality>& other) const noexcept {
             return cur_pos_ < other.cur_pos_;
         }
 
         template <bool ConstQuality>
-        bool operator>(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator>(const base_iterator<ConstQuality>& other) const noexcept {
             return other < *this;
         }
 
         template <bool ConstQuality>
-        bool operator<=(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator<=(const base_iterator<ConstQuality>& other) const noexcept {
             return !(other < *this);
         }
 
         template <bool ConstQuality>
-        bool operator>=(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator>=(const base_iterator<ConstQuality>& other) const noexcept {
             return !(*this < other);
         }
 
         template <bool ConstQuality>
-        bool operator==(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator==(const base_iterator<ConstQuality>& other) const noexcept {
             return (data_ == other.data_) && (cur_pos_ == other.cur_pos_);
         }
 
         template <bool ConstQuality>
-        bool operator!=(const base_iterator<ConstQuality>& other) const noexcept {
+        constexpr bool operator!=(const base_iterator<ConstQuality>& other) const noexcept {
             return !(*this == other);
         }
 
@@ -199,7 +203,7 @@ private:
         template <bool ConstQuality>
         friend class base_iterator;
 
-        size_t get_index() const noexcept {
+        constexpr size_t get_index() const noexcept {
             size_t index = head_offset_ + cur_pos_;
             return index < cap_ ? index : index - cap_;
         }
@@ -381,11 +385,11 @@ public:
         swap_data(other);
     }
 
-    size_type capacity() const noexcept {
+    constexpr size_type capacity() const noexcept {
         return capacity_;
     }
 
-    size_type size() const noexcept {
+    constexpr size_type size() const noexcept {
         return size_;
     }
 
@@ -394,11 +398,11 @@ public:
         return limit > kSpare ? limit - kSpare : 0;
     }
 
-    allocator_type get_allocator() const {
+    constexpr allocator_type get_allocator() const noexcept {
         return allocator_ref();
     }
 
-    bool empty() const noexcept {
+    constexpr bool empty() const noexcept {
         return size_ == 0;
     }
 
@@ -426,74 +430,74 @@ public:
         return !(*this < other);
     }
 
-    iterator begin() noexcept {
+    constexpr iterator begin() noexcept {
         return iterator{data_, head_, storage_size(), 0};
     }
 
-    iterator end() noexcept {
+    constexpr iterator end() noexcept {
         return iterator{data_, head_, storage_size(), size_};
     }
 
-    const_iterator begin() const noexcept {
+    constexpr const_iterator begin() const noexcept {
         return const_iterator{data_, head_, storage_size(), 0};
     }
 
-    const_iterator end() const noexcept {
+    constexpr const_iterator end() const noexcept {
         return const_iterator{data_, head_, storage_size(), size_};
     }
 
-    const_iterator cbegin() const noexcept {
+    constexpr const_iterator cbegin() const noexcept {
         return begin();
     }
 
-    const_iterator cend() const noexcept {
+    constexpr const_iterator cend() const noexcept {
         return end();
     }
 
-    reverse_iterator rbegin() noexcept {
+    constexpr reverse_iterator rbegin() noexcept {
         return reverse_iterator{end()};
     }
 
-    reverse_iterator rend() noexcept {
+    constexpr reverse_iterator rend() noexcept {
         return reverse_iterator{begin()};
     }
 
-    const_reverse_iterator rbegin() const noexcept {
+    constexpr const_reverse_iterator rbegin() const noexcept {
         return const_reverse_iterator{cend()};
     }
 
-    const_reverse_iterator rend() const noexcept {
+    constexpr const_reverse_iterator rend() const noexcept {
         return const_reverse_iterator{cbegin()};
     }
 
-    const_reverse_iterator crbegin() const noexcept {
+    constexpr const_reverse_iterator crbegin() const noexcept {
         return rbegin();
     }
 
-    const_reverse_iterator crend() const noexcept {
+    constexpr const_reverse_iterator crend() const noexcept {
         return rend();
     }
 
     template <bool Enabled = true, std::enable_if_t<Extendable && Enabled, bool> = true>
-    void reserve(size_t new_cap) {
+    constexpr void reserve(size_t new_cap) {
         if (new_cap > capacity_) {
             reallocate(new_cap);
         }
     }
 
     template <bool Enabled = true, std::enable_if_t<Extendable && Enabled, bool> = true>
-    void shrink_to_fit() {
+    constexpr void shrink_to_fit() {
         if (size_ < capacity_) {
             reallocate(size_);
         }
     }
 
-    iterator erase(const_iterator it) {
+    constexpr iterator erase(const_iterator it) {
         check_position(it);
         return erase(it, it == end() ? it : it + 1);
     }
 
-    iterator erase(const_iterator first, const_iterator last) {
+    constexpr iterator erase(const_iterator first, const_iterator last) {
         check_position(first);
         check_position(last);
 
@@ -531,7 +535,7 @@ public:
         return begin() + pos;
     }
 
-    void clear() noexcept {
+    constexpr void clear() noexcept {
         truncate(0);
         head_ = 0;
     }
@@ -586,31 +590,31 @@ public:
         assign(list.begin(), list.end());
     }
 
-    reference front() noexcept {
+    constexpr reference front() noexcept {
         return *begin();
     }
 
-    const_reference front() const noexcept {
+    constexpr const_reference front() const noexcept {
         return *cbegin();
     }
 
-    reference back() noexcept {
+    constexpr reference back() noexcept {
         return (*this)[size_ - 1];
     }
 
-    const_reference back() const noexcept {
+    constexpr const_reference back() const noexcept {
         return (*this)[size_ - 1];
     }
 
-    reference operator[](size_type n) noexcept {
+    constexpr reference operator[](size_type n) noexcept {
         return *(begin() + n);
     }
 
-    const_reference operator[](size_type n) const noexcept {
+    constexpr const_reference operator[](size_type n) const noexcept {
         return *(cbegin() + n);
     }
 
-    reference at(size_type n) {
+    constexpr reference at(size_type n) {
         if (n >= size_) {
             throw std::out_of_range("Position is out of range");
         }
@@ -618,7 +622,7 @@ public:
         return *(begin() + n);
     }
 
-    const_reference at(size_type n) const {
+    constexpr const_reference at(size_type n) const {
         if (n >= size_) {
             throw std::out_of_range("Position is out of range");
         }
@@ -743,7 +747,7 @@ public:
         return insert(it, list.begin(), list.end());
     }
 
-    void resize(size_t new_size, const value_type& value) {
+    constexpr void resize(size_t new_size, const value_type& value) {
         if (new_size <= size_) {
             truncate(new_size);
         } else {
@@ -755,7 +759,7 @@ public:
         }
     }
 
-    void resize(size_t new_size) {
+    constexpr void resize(size_t new_size) {
         if (new_size <= size_) {
             truncate(new_size);
             return;
@@ -780,7 +784,7 @@ private:
         swap_data(tmp);
     }
 
-    size_type storage_size() const noexcept {
+    constexpr size_type storage_size() const noexcept {
         return capacity_ == 0 ? 0 : capacity_ + kSpare;
     }
 
@@ -791,20 +795,20 @@ private:
         std::swap(size_, other.size_);
     }
 
-    void truncate(size_t n) noexcept {
+    constexpr void truncate(size_t n) noexcept {
         while (size_ > n) {
             alloc_traits::destroy(allocator_ref(), std::addressof(back()));
             --size_;
         }
     }
 
-    void check_position(const_iterator it) const {
+    constexpr void check_position(const_iterator it) const {
         if (it.data_ != data_ || it.head_offset_ != head_ || it.cur_pos_ > size_) {
             throw std::out_of_range("Invalid iterator");
         }
     }
 
-    size_t capacity_for(size_t n) const {
+    constexpr size_t capacity_for(size_t n) const {
         if (n <= capacity_) {
             return capacity_;
         }
@@ -830,7 +834,7 @@ private:
         ++size_;
     }
 
-    void transfer(circular_buffer& other, size_t first, size_t last, bool front = false) {
+    constexpr void transfer(circular_buffer& other, size_t first, size_t last, bool front = false) {
         constexpr bool kSafeMove = noexcept(alloc_traits::construct(allocator_ref(), data_, std::declval<T&&>()));
         using Source = std::conditional_t<kSafeMove || !std::is_copy_constructible_v<T>, T&&, const T&>;
 
