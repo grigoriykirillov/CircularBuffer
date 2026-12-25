@@ -11,6 +11,10 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(googletest)
 
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)
+endif()
+
 add_executable(
     circular_buffer_tests
     allocator_ut.cpp
@@ -31,7 +35,6 @@ target_link_libraries(circular_buffer_tests PRIVATE
 )
 
 set_target_properties(circular_buffer_tests PROPERTIES
-    CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
 )
