@@ -494,7 +494,8 @@ public:
 
     constexpr iterator erase(const_iterator it) {
         check_position(it);
-        return erase(it, it == end() ? it : it + 1);
+
+        return erase(it, it == end() ? it : std::next(it));
     }
 
     constexpr iterator erase(const_iterator first, const_iterator last) {
@@ -599,11 +600,11 @@ public:
     }
 
     constexpr reference back() noexcept {
-        return (*this)[size_ - 1];
+        return *std::prev(end());
     }
 
     constexpr const_reference back() const noexcept {
-        return (*this)[size_ - 1];
+        return *std::prev(cend());
     }
 
     constexpr reference operator[](size_type n) noexcept {
@@ -680,7 +681,8 @@ public:
 
         if (it == end()) {
             emplace_back(std::forward<Args>(args)...);
-            return end() - 1;
+
+            return std::prev(end());
         }
 
         if (it == begin()) {
