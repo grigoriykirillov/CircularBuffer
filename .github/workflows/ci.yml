@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.compiler }} / ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        mode: [Release, Sanitizers]
+        include:
+          - compiler: clang++
+            mode: Sanitizers
+            coverage: true
+
+    env:
+      CXX: ${{ matrix.compiler }}
+      ASAN_OPTIONS: halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure C++17
+        env:
+          MODE: ${{ matrix.mode }}
+          COVERAGE: ${{ matrix.coverage }}
+        run: |
+          build_type=Release
+          flags=""
+          if [[ "$MODE" == Sanitizers ]]; then
+            build_type=Debug
+            flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          fi
+          if [[ "$COVERAGE" == true ]]; then
+            flags+=" -fprofile-instr-generate -fcoverage-mapping"
+          fi
+          cmake -S . -B build -DBUILD_TESTING=ON \
+            -DCMAKE_BUILD_TYPE="$build_type" -DCMAKE_CXX_FLAGS="$flags"
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Run tests
+        env:
+          LLVM_PROFILE_FILE: ${{ github.workspace }}/build/test-%p.profraw
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+      - name: Report library coverage
+        if: matrix.coverage
+        run: |
+          version=$("$CXX" -dumpversion | cut -d. -f1)
+          if ! command -v "llvm-cov-$version" || ! command -v "llvm-profdata-$version"; then
+            sudo apt-get update
+            sudo apt-get install -y "llvm-$version"
+          fi
+          "llvm-profdata-$version" merge -sparse build/test-*.profraw -o build/tests.profdata
+          args=(build/tests/circular_buffer_tests -instr-profile=build/tests.profdata include/circular_buffer.h)
+          {
+            echo '### C++17 library coverage'
+            echo '```'
+            "llvm-cov-$version" report "${args[@]}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          "llvm-cov-$version" show "${args[@]}" -format=html -output-dir=build/coverage
+
+      - name: Upload HTML coverage
+        if: matrix.coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: build/coverage/
+          if-no-files-found: error
+          retention-days: 14
