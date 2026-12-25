@@ -1,4 +1,4 @@
-#include <circular_buffer.h>
+#include <circular_buffer.hpp>
 #include <gtest/gtest.h>
 
 #include <iterator>
@@ -8,6 +8,21 @@
 namespace {
 
 using T = circular_buffer<int>;
+
+constexpr bool checkWrappedIterators() {
+    int data[] = {2, 3, 1};
+    T::iterator first(data, 2, 3);
+    T::const_iterator last = first + 3;
+    auto it = first;
+    it[1] = 4;
+    ++it;
+    T::const_reverse_iterator reverse(last);
+
+    return first < it && last - first == 3 && *first == 1 && *it == 4 &&
+           *(last - 1) == 3 && reverse[1] == 4 && first.operator->() == data + 2;
+}
+
+static_assert(checkWrappedIterators());
 
 static_assert(std::is_same_v<T::value_type, int>);
 static_assert(std::is_same_v<T::difference_type, std::ptrdiff_t>);
